@@ -1,0 +1,81 @@
+{
+  "name": "gemini-coder",
+  "displayName": "Gemini Coder",
+  "description": "Code with Gemini directly in your editor using your own API key.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "geminiCoder.focusChat",
+        "title": "Focus on Gemini Chat View",
+        "category": "Gemini Coder"
+      }
+    ],
+    "configuration": {
+      "title": "Gemini Coder",
+      "properties": {
+        "geminiCoder.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Your Google Gemini API Key."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "gemini-coder-sidebar",
+          "title": "Gemini Coder",
+          "icon": "$(sparkle)"
+        }
+      ]
+    },
+    "views": {
+      "gemini-coder-sidebar": [
+        {
+          "type": "webview",
+          "id": "gemini-coder.chatView",
+          "name": "Chat"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "webpack",
+    "watch": "webpack --watch",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "npm run compile-tests && npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "18.x",
+    "@types/vscode": "^1.80.0",
+    "@typescript-eslint/eslint-plugin": "^6.4.1",
+    "@typescript-eslint/parser": "^6.4.1",
+    "eslint": "^8.47.0",
+    "ts-loader": "^9.4.4",
+    "typescript": "^5.1.6",
+    "webpack": "^5.88.2",
+    "webpack-cli": "^5.1.4"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "buffer": "^6.0.3",
+    "crypto-browserify": "^3.12.1",
+    "os-browserify": "^0.3.0",
+    "path-browserify": "^1.0.1",
+    "stream-browserify": "^3.0.0"
+  }
+}
