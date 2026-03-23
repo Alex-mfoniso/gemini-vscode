@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 
 export class GeminiService {
     private genAI: GoogleGenerativeAI | null = null;
-    private modelName = "gemini-2.5-flash";
+    private modelName = "gemini-1.5-flash";
 
     constructor() {
         this.updateApiKey();

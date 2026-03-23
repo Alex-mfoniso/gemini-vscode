@@ -169,50 +169,401 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gemini Coder</title>
   <style>
-    body { font-family: var(--vscode-font-family); padding: 10px; color: var(--vscode-foreground); }
-    #chat-container { display: flex; flex-direction: column; height: 100vh; }
-    #messages { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .message { padding: 8px; border-radius: 4px; max-width: 90%; word-wrap: break-word; white-space: pre-wrap; font-family: monospace; }
-    .user { align-self: flex-end; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-    .ai { align-self: flex-start; background: var(--vscode-editor-inactiveSelectionBackground); color: var(--vscode-foreground); border: 1px solid var(--vscode-widget-border); width: 100%; box-sizing: border-box; }
-    #prompt-inputContainer { padding-bottom: 15px; display: flex; flex-direction: column; gap: 8px; }
-    #prompt-input { width: 100%; box-sizing: border-box; padding: 8px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border); resize: vertical; }
-    .code-block-wrapper { position: relative; background: var(--vscode-editor-background); margin: 8px 0; border-radius: 4px; overflow: hidden; border: 1px solid var(--vscode-widget-border); }
-    .code-block-wrapper pre { margin: 0; padding: 10px; overflow-x: auto; font-family: monospace; }
-    .apply-btn { position: absolute; top: 4px; right: 4px; background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; padding: 4px 8px; border-radius: 2px; cursor: pointer; font-size: 11px; z-index: 10; }
-    .apply-btn:hover { background: var(--vscode-button-hoverBackground); }
-    #loader { display: none; padding: 10px; align-items: center; gap: 8px; font-style: italic; opacity: 0.8; }
-    .spinner { width: 12px; height: 12px; border: 2px solid var(--vscode-foreground); border-top: 2px solid transparent; border-radius: 50%; animation: spin 1s linear infinite; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    #toolbar { display: flex; gap: 8px; padding-bottom: 8px; }
-    .toolbar-btn { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 4px 8px; border-radius: 2px; cursor: pointer; font-size: 11px; }
-    .toolbar-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
+    :root {
+      --chat-bg: var(--vscode-sideBar-background);
+      --message-ai-bg: var(--vscode-editor-inactiveSelectionBackground);
+      --message-user-bg: var(--vscode-button-background);
+      --message-user-fg: var(--vscode-button-foreground);
+      --border-color: var(--vscode-widget-border);
+      --input-bg: var(--vscode-input-background);
+      --input-fg: var(--vscode-input-foreground);
+      --input-border: var(--vscode-input-border);
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      --glass-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: 0;
+      margin: 0;
+      color: var(--vscode-foreground);
+      background-color: var(--chat-bg);
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
+
+    header {
+      padding: 12px 16px;
+      background: var(--accent-gradient);
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      z-index: 100;
+      letter-spacing: 0.5px;
+    }
+
+    #chat-container {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      height: calc(100vh - 44px);
+      position: relative;
+    }
+
+    #messages {
+      flex-grow: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 16px;
+      padding-bottom: 120px; /* Space for fixed input */
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      padding: 12px 14px;
+      border-radius: 12px;
+      max-width: 85%;
+      word-wrap: break-word;
+      font-size: 13px;
+      line-height: 1.5;
+      position: relative;
+      animation: fadeInUp 0.3s ease-out forwards;
+      opacity: 0;
+      transform: translateY(10px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+
+    @keyframes fadeInUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .user {
+      align-self: flex-end;
+      background: var(--message-user-bg);
+      color: var(--message-user-fg);
+      border-bottom-right-radius: 2px;
+    }
+
+    .ai {
+      align-self: flex-start;
+      background: var(--message-ai-bg);
+      color: var(--vscode-foreground);
+      border: 1px solid var(--border-color);
+      border-bottom-left-radius: 2px;
+      width: 92%;
+    }
+
+    #input-section {
+      position: absolute;
+      bottom: 0;
+      left:0; right: 0;
+      padding: 16px;
+      background: var(--chat-bg);
+      border-top: 1px solid var(--border-color);
+      backdrop-filter: blur(10px);
+      background: rgba(var(--vscode-sideBar-background-rgb), 0.85);
+    }
+
+    #input-container {
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      transition: border-color 0.2s;
+    }
+
+    #input-container:focus-within {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 1px #6366f1;
+    }
+
+    #prompt-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px;
+      background: transparent;
+      color: var(--input-fg);
+      border: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      min-height: 24px;
+      max-height: 150px;
+    }
+
+    #image-input-label {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 4px;
+      color: var(--vscode-foreground);
+      opacity: 0.6;
+      transition: opacity 0.2s, background 0.2s;
+    }
+
+    #image-input-label:hover {
+      opacity: 1; background: var(--glass-bg);
+    }
+
+    #image-input { display: none; }
+
+    #controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      background: transparent;
+      border: none;
+      color: var(--vscode-foreground);
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0.7;
+      transition: all 0.2s;
+    }
+
+    .action-btn:hover {
+      opacity: 1;
+      background: var(--glass-bg);
+    }
+
+    .send-btn {
+      background: var(--accent-gradient);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .send-btn:hover {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+
+    /* Markdown styling */
+    .ai-content { font-family: inherit; }
+    .ai-content h1, .ai-content h2 { font-size: 1.1em; margin: 8px 0; }
+    .ai-content p { margin: 4px 0; }
+    .ai-content code:not(pre code) {
+      background: rgba(128,128,128,0.2);
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-family: var(--vscode-editor-font-family);
+    }
+
+    /* Code Block wrapper */
+    .code-wrapper {
+      margin: 12px 0;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      background: var(--vscode-editor-background);
+    }
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: rgba(128,128,128,0.1);
+      border-bottom: 1px solid var(--border-color);
+      font-size: 11px;
+      color: var(--vscode-foreground);
+      font-family: var(--vscode-editor-font-family);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .code-actions { display: flex; gap: 8px; }
+    .code-btn {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--vscode-foreground);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .code-btn:hover {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+    }
+    pre { margin: 0; padding: 12px; overflow-x: auto; font-family: var(--vscode-editor-font-family); font-size: 12px; }
+
+    #loader {
+      display: none;
+      padding: 16px;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dot-pulse {
+      position: relative;
+      left: -9999px;
+      width: 6px;
+      height: 6px;
+      border-radius: 5px;
+      background-color: #6366f1;
+      color: #6366f1;
+      box-shadow: 9999px 0 0 -5px;
+      animation: dotPulse 1.5s infinite linear;
+    }
+
+    @keyframes dotPulse {
+      0% { box-shadow: 9999px 0 0 -5px; }
+      30% { box-shadow: 9999px 0 0 2px; }
+      60%, 100% { box-shadow: 9999px 0 0 -5px; }
+    }
+
+    .placeholder-pulse {
+       color: #6366f1;
+       font-size: 12px;
+       font-weight: 500;
+       animation: textFade 1.5s infinite ease-in-out;
+    }
+    @keyframes textFade { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+    /* Image Preview */
+    #image-preview-container {
+      display: none;
+      padding: 8px;
+      position: relative;
+    }
+    #image-preview {
+      max-width: 60px;
+      max-height: 60px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+    }
+    .remove-image {
+      position: absolute;
+      top: 0; right: 0;
+      background: #ef4444;
+      color: white;
+      border-radius: 50%;
+      width: 16px; height: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; cursor: pointer;
+    }
   </style>
 </head>
 <body>
+  <header>
+    <span>Gemini Coder</span>
+    <button class="action-btn" id="clear-btn" style="color:white; opacity:1;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+    </button>
+  </header>
+
   <div id="chat-container">
-    <div id="messages"></div>
-    <div id="loader"><div class="spinner"></div> Gemini is thinking...</div>
-    <div id="toolbar">
-      <button class="toolbar-btn" id="undo-btn">Undo Last Edit</button>
+    <div id="messages">
+      <div class="message ai">
+        <div class="ai-content">Hello! I'm Gemini Coder. How can I help you build today?</div>
+      </div>
     </div>
-    <div id="prompt-inputContainer">
-      <input type="file" id="image-input" accept="image/*" />
-      <textarea id="prompt-input" rows="3" placeholder="Ask Gemini... (Press Enter to submit)"></textarea>
+
+    <div id="loader">
+      <div class="dot-pulse"></div>
+      <div class="placeholder-pulse">Thinking...</div>
+    </div>
+
+    <div id="input-section">
+      <div id="image-preview-container">
+        <img id="image-preview" src="#" />
+        <div class="remove-image" id="remove-image">×</div>
+      </div>
+
+      <div id="input-container">
+        <textarea id="prompt-input" rows="1" placeholder="Type a message..."></textarea>
+        
+        <div id="controls">
+          <div style="display:flex; gap: 4px;">
+            <label id="image-input-label" for="image-input" title="Attach image">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+              <input type="file" id="image-input" accept="image/*" />
+            </label>
+            <button class="action-btn" id="undo-btn" title="Undo Last edit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"></path><path d="M3 13a9 9 0 1 0 3-7.7L3 13z"></path></svg>
+                Undo
+            </button>
+          </div>
+          <button class="send-btn" id="send-btn">Send</button>
+        </div>
+      </div>
     </div>
   </div>
+
   <script>
     const vscode = acquireVsCodeApi();
     const messagesContainer = document.getElementById('messages');
     const input = document.getElementById('prompt-input');
     const imageInput = document.getElementById('image-input');
+    const imagePreviewContainer = document.getElementById('image-preview-container');
+    const imagePreview = document.getElementById('image-preview');
+    const removeImageBtn = document.getElementById('remove-image');
     const undoBtn = document.getElementById('undo-btn');
-
-    undoBtn.addEventListener('click', () => {
-      vscode.postMessage({ type: 'undo' });
-    });
+    const clearBtn = document.getElementById('clear-btn');
+    const sendBtn = document.getElementById('send-btn');
+    const loader = document.getElementById('loader');
 
     let imageData = null;
+
+    // Auto-resize textarea
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+    });
+
+    function sendMessage() {
+      const text = input.value.trim();
+      if (text || imageData) {
+        vscode.postMessage({ type: 'prompt', value: text, image: imageData });
+        input.value = '';
+        input.style.height = 'auto';
+        resetImage();
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
     imageInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -220,55 +571,96 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             reader.onload = (event) => {
                 const base64String = event.target.result.split(',')[1];
                 imageData = { base64: base64String, mimeType: file.type };
+                imagePreview.src = event.target.result;
+                imagePreviewContainer.style.display = 'block';
             };
             reader.readAsDataURL(file);
-        } else {
-            imageData = null;
         }
     });
 
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        const text = input.value.trim();
-        if (text || imageData) {
-          vscode.postMessage({ type: 'prompt', value: text, image: imageData });
-          input.value = '';
-          imageInput.value = '';
-          imageData = null;
-        }
-      }
+    function resetImage() {
+        imageData = null;
+        imageInput.value = '';
+        imagePreviewContainer.style.display = 'none';
+        imagePreview.src = '#';
+    }
+
+    removeImageBtn.addEventListener('click', resetImage);
+
+    undoBtn.addEventListener('click', () => {
+      vscode.postMessage({ type: 'undo' });
+    });
+
+    clearBtn.addEventListener('click', () => {
+      messagesContainer.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'message ai';
+      div.innerHTML = '<div class="ai-content">Chat cleared. How can I help?</div>';
+      messagesContainer.appendChild(div);
     });
 
     function renderMarkdown(text) {
         const t3 = String.fromCharCode(96, 96, 96);
         const parts = text.split(new RegExp('(' + t3 + '[\\\\s\\\\S]*?' + t3 + ')', 'g'));
         const container = document.createElement('div');
+        container.className = 'ai-content';
+
         parts.forEach(part => {
             if (part.startsWith(t3) && part.endsWith(t3)) {
                 const lines = part.substring(3, part.length - 3).split('\\n');
-                const lang = lines.shift();
+                let lang = lines.shift().trim() || 'code';
                 const code = lines.join('\\n');
                 
                 const wrapper = document.createElement('div');
-                wrapper.className = 'code-block-wrapper';
+                wrapper.className = 'code-wrapper';
                 
-                const btn = document.createElement('button');
-                btn.className = 'apply-btn';
-                btn.textContent = 'Apply';
-                btn.onclick = () => { vscode.postMessage({ type: 'applyCode', value: code }); };
+                const header = document.createElement('div');
+                header.className = 'code-header';
+                header.innerHTML = '<span>' + lang + '</span>';
+                
+                const actions = document.createElement('div');
+                actions.className = 'code-actions';
+                
+                const copyBtn = document.createElement('button');
+                copyBtn.className = 'code-btn';
+                copyBtn.textContent = 'Copy';
+                copyBtn.onclick = () => {
+                    navigator.clipboard.writeText(code);
+                    copyBtn.textContent = 'Copied!';
+                    setTimeout(() => copyBtn.textContent = 'Copy', 2000);
+                };
+
+                const applyBtn = document.createElement('button');
+                applyBtn.className = 'code-btn';
+                applyBtn.textContent = 'Apply';
+                applyBtn.onclick = () => { vscode.postMessage({ type: 'applyCode', value: code }); };
+                
+                actions.appendChild(copyBtn);
+                actions.appendChild(applyBtn);
+                header.appendChild(actions);
                 
                 const pre = document.createElement('pre');
                 const codeEl = document.createElement('code');
                 codeEl.textContent = code;
                 pre.appendChild(codeEl);
                 
-                wrapper.appendChild(btn);
+                wrapper.appendChild(header);
                 wrapper.appendChild(pre);
                 container.appendChild(wrapper);
-            } else {
-                const p = document.createElement('span');
-                p.textContent = part;
+            } else if (part.trim()) {
+                const p = document.createElement('div');
+                // Enhanced regex for basic markdown
+                p.innerHTML = part
+                  .replace(/\\*\\*(.*?)\\*\\*/g, '<b>$1</b>')
+                  .replace(/\\*(.*?)\\*/g, '<i>$1</i>')
+                  .replace(/^\s*-\s+(.*)$/gm, '<li>$1</li>') // lists
+                  .replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" style="color: #6366f1;">$1</a>') // links
+                  .replace(/\\n/g, '<br/>');
+                
+                // Wrap <li> in <ul> if needed
+                if (p.innerHTML.includes('<li>')) {
+                    p.innerHTML = '<ul>' + p.innerHTML + '</ul>';
+                }
                 container.appendChild(p);
             }
         });
@@ -288,7 +680,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         messagesContainer.appendChild(div);
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
       } else if (message.type === 'setLoader') {
-        document.getElementById('loader').style.display = message.value ? 'flex' : 'none';
+        loader.style.display = message.value ? 'flex' : 'none';
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
       }
     });
